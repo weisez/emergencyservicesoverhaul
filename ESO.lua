@@ -24,6 +24,11 @@ if not okSync then
     sync = nil
 end
 
+-- Air Support (Stage 0): локальный модуль воздушной поддержки. Если lib/air_support отсутствует, ESO работает как раньше.
+-- Глобальные имена намеренно: у главного чанка ESO.lua лимит 200 локальных переменных.
+ESO_AIR_OK, ESO_AIR = pcall(require, 'air_support.init')
+if not ESO_AIR_OK then print('[ESO] air_support not loaded: ' .. tostring(ESO_AIR)); ESO_AIR = nil end
+
 -- :lower() для кириллицы
 local lower, sub, char, upper = string.lower, string.sub, string.char, string.upper
 local concat = table.concat
@@ -413,6 +418,8 @@ function main()
         end
         sampSendChat("/f " .. currentUnit .. ", " .. arg)
     end)
+
+    if ESO_AIR then local okA, eA = pcall(ESO_AIR.init); if not okA then print('[ESO] air_support init failed: ' .. tostring(eA)) end end
 
     sampRegisterChatCommand("esohelp", function()
         esoHelpOpen = not esoHelpOpen
@@ -5166,3 +5173,13 @@ local esoHelpUI = imgui.OnFrame(
 )
 esoHelpUI.LockPlayer = false
 esoHelpUI.HideCursor = false
+
+-- Очистка локальных сущностей Air Support при выгрузке/перезагрузке скрипта
+function onScriptTerminate(s, quit)
+    if s == thisScript() and ESO_AIR then pcall(ESO_AIR.shutdown, 'terminate') end
+end
+
+-- Для Air Support: отдел офицера, считанный из /st (LSPD/SFPD/LVPD/FBI) или nil
+function ESO_GetDepartment()
+    return esoOfficerData and esoOfficerData.department or nil
+end
